@@ -1,0 +1,3 @@
+com\claims\service\ClaimServiceIntegrationTest.class
+com\claims\fraud\FraudDetectorTest.class
+com\claims\rules\RulesEngineTest.class

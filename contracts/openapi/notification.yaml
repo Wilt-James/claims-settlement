@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Notification Service API
+  version: 1.0.0
+paths:
+  /notify:
+    post:
+      summary: Send notification
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyRequest'
+      responses:
+        '202':
+          description: Accepted
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+  schemas:
+    NotifyRequest:
+      type: object
+      required: [templateCode, channel, recipient]
+      properties:
+        templateCode:
+          type: string
+        channel:
+          type: string
+          enum: [SMS, WECHAT]
+        recipient:
+          type: string
+        variables:
+          type: object
+          additionalProperties: true

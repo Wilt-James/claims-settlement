@@ -1,0 +1,231 @@
+openapi: 3.0.3
+info:
+  title: Claims Service API
+  version: 1.0.0
+servers:
+  - url: https://api.example.com
+paths:
+  /claims:
+    post:
+      summary: Create a new claim
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimCreateRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/IdResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Error'
+  /claims/{id}:
+    get:
+      summary: Get claim detail
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimDetail'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Error'
+  /claims/{id}/attachments:
+    post:
+      summary: Upload claim attachment (<= 50MB)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, type]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Max size 50MB
+                type:
+                  type: string
+                  description: Attachment type, e.g., ACCIDENT_PHOTO, INVOICE
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/IdResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Error'
+  /claims/{id}/events:
+    get:
+      summary: List claim events
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClaimEvent'
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+  schemas:
+    ClaimCreateRequest:
+      type: object
+      required: [policyNo, channel]
+      properties:
+        policyNo:
+          type: string
+          maxLength: 64
+        channel:
+          type: string
+          enum: [WEB, APP, CALL]
+        accidentAt:
+          type: string
+          format: date-time
+        description:
+          type: string
+          maxLength: 2000
+    ClaimDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        policyNo:
+          type: string
+        channel:
+          type: string
+        status:
+          $ref: './common.yaml#/components/schemas/ClaimStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+        assessment:
+          $ref: '#/components/schemas/Assessment'
+        payout:
+          $ref: '#/components/schemas/Payout'
+        fraud:
+          $ref: '#/components/schemas/FraudSummary'
+    Attachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        uri:
+          type: string
+        size:
+          type: integer
+        hash:
+          type: string
+    Assessment:
+      type: object
+      properties:
+        amount:
+          type: number
+          format: decimal
+        assessor:
+          type: string
+        ts:
+          type: string
+          format: date-time
+        notes:
+          type: string
+    Payout:
+      type: object
+      properties:
+        amount:
+          type: number
+        method:
+          $ref: './common.yaml#/components/schemas/PaymentMethod'
+        status:
+          $ref: './common.yaml#/components/schemas/PaymentStatus'
+        transferRef:
+          type: string
+    FraudSummary:
+      type: object
+      properties:
+        score:
+          type: number
+        level:
+          $ref: './common.yaml#/components/schemas/FraudLevel'
+        reasons:
+          type: array
+          items:
+            type: string
+    ClaimEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        operator:
+          type: string
+        ts:
+          type: string
+          format: date-time

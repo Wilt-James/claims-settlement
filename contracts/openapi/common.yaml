@@ -1,0 +1,56 @@
+openapi: 3.0.3
+info:
+  title: Common Components for Claims Settlement Platform
+  version: 1.0.0
+  description: Shared schemas, parameters, and security definitions
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Application-specific error code
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Invalid input
+        details:
+          type: object
+          additionalProperties: true
+    PageMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+    ClaimStatus:
+      type: string
+      enum: [NEW, MATERIALS_PENDING, UNDER_RULES_REVIEW, UNDER_MANUAL_REVIEW, FRAUD_REVIEW, REJECTED, APPROVED, SETTLED, CLOSED]
+    PaymentMethod:
+      type: string
+      enum: [BANK_TRANSFER, THIRD_PARTY]
+    PaymentStatus:
+      type: string
+      enum: [PENDING, PROCESSING, SUCCESS, FAILED]
+    FraudLevel:
+      type: string
+      enum: [NONE, LOW, MEDIUM, HIGH, CONFIRMED]
+    IdResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid

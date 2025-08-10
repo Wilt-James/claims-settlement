@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>刷新功能调试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin: 20px 0; padding: 20px; border: 1px solid #ccc; }
+        button { padding: 10px 20px; margin: 10px; background: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border: 1px solid #dee2e6; }
+        .error { background: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+        .success { background: #d4edda; border-color: #c3e6cb; color: #155724; }
+    </style>
+</head>
+<body>
+    <h1>支付记录和通知历史刷新功能调试</h1>
+    
+    <div class="section">
+        <h2>🔧 调试步骤</h2>
+        <ol>
+            <li>确保后端服务运行在 http://localhost:8080</li>
+            <li>确保前端服务运行在 http://localhost:3000</li>
+            <li>先登录获取有效的token</li>
+            <li>测试各个API端点</li>
+        </ol>
+    </div>
+    
+    <div class="section">
+        <h2>🔑 认证测试</h2>
+        <button onclick="testLogin()">测试登录</button>
+        <button onclick="checkToken()">检查Token</button>
+        <div id="authResult" class="result"></div>
+    </div>
+    
+    <div class="section">
+        <h2>💰 支付记录API测试</h2>
+        <button onclick="testPaymentRecords()">测试获取支付记录</button>
+        <button onclick="testPaymentStats()">测试支付统计</button>
+        <button onclick="createTestPayment()">创建测试支付</button>
+        <div id="paymentResult" class="result"></div>
+    </div>
+    
+    <div class="section">
+        <h2>📧 通知历史API测试</h2>
+        <button onclick="testNotificationRecords()">测试获取通知记录</button>
+        <button onclick="testNotificationStats()">测试通知统计</button>
+        <button onclick="createTestNotification()">创建测试通知</button>
+        <div id="notificationResult" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+        let authToken = localStorage.getItem('token');
+        
+        function updateResult(elementId, content, isError = false) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = content;
+            element.className = `result ${isError ? 'error' : 'success'}`;
+        }
+        
+        async function testLogin() {
+            try {
+                const response = await fetch(`${API_BASE}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: 'admin',
+                        password: 'admin123'
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    authToken = data.token;
+                    localStorage.setItem('token', authToken);
+                    updateResult('authResult', `✅ 登录成功！Token: ${authToken.substring(0, 50)}...`);
+                } else {
+                    const error = await response.text();
+                    updateResult('authResult', `❌ 登录失败: ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('authResult', `❌ 登录错误: ${error.message}`, true);
+            }
+        }
+        
+        function checkToken() {
+            const token = localStorage.getItem('token');
+            if (token) {
+                updateResult('authResult', `✅ Token存在: ${token.substring(0, 50)}...`);
+            } else {
+                updateResult('authResult', `❌ 没有找到Token，请先登录`, true);
+            }
+        }
+        
+        async function testPaymentRecords() {
+            try {
+                if (!authToken) {
+                    updateResult('paymentResult', '❌ 请先登录获取Token', true);
+                    return;
+                }
+                
+                const response = await fetch(`${API_BASE}/api/payments/records?page=0&size=10`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('paymentResult', 
+                        `✅ 支付记录获取成功！<br/>
+                        总记录数: ${data.totalElements || 0}<br/>
+                        当前页记录: ${data.content ? data.content.length : 0}<br/>
+                        <details><summary>详细数据</summary><pre>${JSON.stringify(data, null, 2)}</pre></details>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('paymentResult', `❌ 获取支付记录失败 (${response.status}): ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('paymentResult', `❌ 支付记录请求错误: ${error.message}`, true);
+            }
+        }
+        
+        async function testPaymentStats() {
+            try {
+                if (!authToken) {
+                    updateResult('paymentResult', '❌ 请先登录获取Token', true);
+                    return;
+                }
+                
+                const response = await fetch(`${API_BASE}/api/payments/statistics`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('paymentResult', 
+                        `✅ 支付统计获取成功！<br/>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('paymentResult', `❌ 获取支付统计失败 (${response.status}): ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('paymentResult', `❌ 支付统计请求错误: ${error.message}`, true);
+            }
+        }
+        
+        async function createTestPayment() {
+            try {
+                if (!authToken) {
+                    updateResult('paymentResult', '❌ 请先登录获取Token', true);
+                    return;
+                }
+                
+                // 先获取一个有效的案件ID
+                const claimsResponse = await fetch(`${API_BASE}/api/claims`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                
+                let claimId = '123e4567-e89b-12d3-a456-426614174000'; // 默认值
+                if (claimsResponse.ok) {
+                    const claims = await claimsResponse.json();
+                    if (claims.length > 0) {
+                        claimId = claims[0].id;
+                    }
+                }
+                
+                const paymentData = {
+                    claimId: claimId,
+                    amount: 1000.00,
+                    method: 'BANK_TRANSFER'
+                };
+                
+                const response = await fetch(`${API_BASE}/api/payments`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(paymentData)
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('paymentResult', 
+                        `✅ 测试支付创建成功！<br/>
+                        支付ID: ${data.paymentId}<br/>
+                        状态: ${data.status}<br/>
+                        <details><summary>详细数据</summary><pre>${JSON.stringify(data, null, 2)}</pre></details>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('paymentResult', `❌ 创建测试支付失败 (${response.status}): ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('paymentResult', `❌ 创建支付请求错误: ${error.message}`, true);
+            }
+        }
+        
+        async function testNotificationRecords() {
+            try {
+                if (!authToken) {
+                    updateResult('notificationResult', '❌ 请先登录获取Token', true);
+                    return;
+                }
+                
+                const response = await fetch(`${API_BASE}/api/notifications/records?page=0&size=10`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('notificationResult', 
+                        `✅ 通知记录获取成功！<br/>
+                        总记录数: ${data.totalElements || 0}<br/>
+                        当前页记录: ${data.content ? data.content.length : 0}<br/>
+                        <details><summary>详细数据</summary><pre>${JSON.stringify(data, null, 2)}</pre></details>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('notificationResult', `❌ 获取通知记录失败 (${response.status}): ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('notificationResult', `❌ 通知记录请求错误: ${error.message}`, true);
+            }
+        }
+        
+        async function testNotificationStats() {
+            try {
+                if (!authToken) {
+                    updateResult('notificationResult', '❌ 请先登录获取Token', true);
+                    return;
+                }
+                
+                const response = await fetch(`${API_BASE}/api/notifications/records/statistics`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('notificationResult', 
+                        `✅ 通知统计获取成功！<br/>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('notificationResult', `❌ 获取通知统计失败 (${response.status}): ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('notificationResult', `❌ 通知统计请求错误: ${error.message}`, true);
+            }
+        }
+        
+        async function createTestNotification() {
+            try {
+                if (!authToken) {
+                    updateResult('notificationResult', '❌ 请先登录获取Token', true);
+                    return;
+                }
+                
+                const notificationData = {
+                    claimId: '123e4567-e89b-12d3-a456-426614174000',
+                    templateCode: 'CLAIM_APPROVED',
+                    channel: 'SMS',
+                    recipient: '13800138000',
+                    variables: {
+                        claimId: 'CLAIM_001',
+                        amount: '1000'
+                    }
+                };
+                
+                const response = await fetch(`${API_BASE}/api/notifications/send`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(notificationData)
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('notificationResult', 
+                        `✅ 测试通知创建成功！<br/>
+                        通知ID: ${data.notificationId}<br/>
+                        状态: ${data.status}<br/>
+                        <details><summary>详细数据</summary><pre>${JSON.stringify(data, null, 2)}</pre></details>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('notificationResult', `❌ 创建测试通知失败 (${response.status}): ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('notificationResult', `❌ 创建通知请求错误: ${error.message}`, true);
+            }
+        }
+        
+        // 页面加载时检查token
+        window.onload = function() {
+            checkToken();
+        };
+    </script>
+</body>
+</html>

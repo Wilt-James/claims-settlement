@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info:
+  title: Fraud Service API
+  version: 1.0.0
+paths:
+  /fraud/evaluate:
+    post:
+      summary: Evaluate claim fraud likelihood
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FraudInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FraudResult'
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+  schemas:
+    FraudInput:
+      type: object
+      required: [claimId, policyNo]
+      properties:
+        claimId:
+          type: string
+          format: uuid
+        policyNo:
+          type: string
+        features:
+          type: object
+          additionalProperties: true
+    FraudResult:
+      type: object
+      properties:
+        score:
+          type: number
+          minimum: 0
+          maximum: 100
+        level:
+          $ref: './common.yaml#/components/schemas/FraudLevel'
+        reasons:
+          type: array
+          items:
+            type: string

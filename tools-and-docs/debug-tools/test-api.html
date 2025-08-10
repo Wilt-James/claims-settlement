@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API测试</title>
+</head>
+<body>
+    <h1>支付记录和通知历史API测试</h1>
+    
+    <div>
+        <h2>支付记录测试</h2>
+        <button onclick="testPaymentRecords()">测试获取支付记录</button>
+        <button onclick="testPaymentStats()">测试获取支付统计</button>
+        <button onclick="testCreatePayment()">测试创建支付</button>
+        <div id="paymentResult"></div>
+    </div>
+    
+    <div>
+        <h2>通知历史测试</h2>
+        <button onclick="testNotificationRecords()">测试获取通知记录</button>
+        <button onclick="testNotificationStats()">测试获取通知统计</button>
+        <button onclick="testCreateNotification()">测试创建通知</button>
+        <div id="notificationResult"></div>
+    </div>
+
+    <script>
+        const baseUrl = 'http://localhost:8080';
+        
+        // 获取token（简化版，实际应该从登录获取）
+        const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJBRE1JTiIsImlhdCI6MTczMzgyMzYwMCwiZXhwIjoxNzMzOTEwMDAwfQ.example';
+        
+        async function testPaymentRecords() {
+            try {
+                const response = await fetch(`${baseUrl}/api/payments/records?page=0&size=10`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                document.getElementById('paymentResult').innerHTML = 
+                    `<h3>支付记录结果:</h3><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                document.getElementById('paymentResult').innerHTML = 
+                    `<h3>错误:</h3><pre>${error.message}</pre>`;
+            }
+        }
+        
+        async function testPaymentStats() {
+            try {
+                const response = await fetch(`${baseUrl}/api/payments/statistics`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                document.getElementById('paymentResult').innerHTML = 
+                    `<h3>支付统计结果:</h3><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                document.getElementById('paymentResult').innerHTML = 
+                    `<h3>错误:</h3><pre>${error.message}</pre>`;
+            }
+        }
+        
+        async function testCreatePayment() {
+            try {
+                const paymentData = {
+                    claimId: "123e4567-e89b-12d3-a456-426614174000",
+                    amount: 1000.00,
+                    method: "BANK_TRANSFER"
+                };
+                
+                const response = await fetch(`${baseUrl}/api/payments`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(paymentData)
+                });
+                
+                const data = await response.json();
+                document.getElementById('paymentResult').innerHTML = 
+                    `<h3>创建支付结果:</h3><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                document.getElementById('paymentResult').innerHTML = 
+                    `<h3>错误:</h3><pre>${error.message}</pre>`;
+            }
+        }
+        
+        async function testNotificationRecords() {
+            try {
+                const response = await fetch(`${baseUrl}/api/notifications/records?page=0&size=10`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                document.getElementById('notificationResult').innerHTML = 
+                    `<h3>通知记录结果:</h3><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                document.getElementById('notificationResult').innerHTML = 
+                    `<h3>错误:</h3><pre>${error.message}</pre>`;
+            }
+        }
+        
+        async function testNotificationStats() {
+            try {
+                const response = await fetch(`${baseUrl}/api/notifications/records/statistics`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const data = await response.json();
+                document.getElementById('notificationResult').innerHTML = 
+                    `<h3>通知统计结果:</h3><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                document.getElementById('notificationResult').innerHTML = 
+                    `<h3>错误:</h3><pre>${error.message}</pre>`;
+            }
+        }
+        
+        async function testCreateNotification() {
+            try {
+                const notificationData = {
+                    claimId: "123e4567-e89b-12d3-a456-426614174000",
+                    templateCode: "CLAIM_APPROVED",
+                    channel: "SMS",
+                    recipient: "13800138000",
+                    variables: {
+                        claimId: "CLAIM_001",
+                        amount: "1000"
+                    }
+                };
+                
+                const response = await fetch(`${baseUrl}/api/notifications/send`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(notificationData)
+                });
+                
+                const data = await response.json();
+                document.getElementById('notificationResult').innerHTML = 
+                    `<h3>创建通知结果:</h3><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                document.getElementById('notificationResult').innerHTML = 
+                    `<h3>错误:</h3><pre>${error.message}</pre>`;
+            }
+        }
+    </script>
+</body>
+</html>

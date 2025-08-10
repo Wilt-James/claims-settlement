@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info:
+  title: Rules Service API
+  version: 1.0.0
+paths:
+  /rules/validate:
+    post:
+      summary: Validate claim basic info and material completeness
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RulesInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesResult'
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+  schemas:
+    RulesInput:
+      type: object
+      required: [claimId, policyNo, accidentAt]
+      properties:
+        claimId:
+          type: string
+          format: uuid
+        policyNo:
+          type: string
+        accidentAt:
+          type: string
+          format: date-time
+        materials:
+          type: array
+          items:
+            type: string
+    RulesResult:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum: [PASS, NEED_SUPPLEMENT, REJECT]
+        reasons:
+          type: array
+          items:
+            type: string

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>支付记录修复测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin: 20px 0; padding: 20px; border: 1px solid #ccc; }
+        button { padding: 10px 20px; margin: 10px; background: #007bff; color: white; border: none; cursor: pointer; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border: 1px solid #dee2e6; }
+        .error { background: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+        .success { background: #d4edda; border-color: #c3e6cb; color: #155724; }
+        input, select { padding: 8px; margin: 5px; width: 200px; }
+    </style>
+</head>
+<body>
+    <h1>支付记录UUID修复测试</h1>
+    
+    <div class="section">
+        <h2>🔧 问题说明</h2>
+        <p><strong>问题</strong>：前端发送的claimId是普通字符串（如"12313"），但后端期望UUID格式</p>
+        <p><strong>错误</strong>：java.lang.IllegalArgumentException: Invalid UUID string: 12313</p>
+        <p><strong>解决</strong>：前端提供案件选择下拉框，确保发送有效的UUID</p>
+    </div>
+    
+    <div class="section">
+        <h2>🧪 测试有效的UUID支付</h2>
+        <div>
+            <label>案件ID (UUID格式):</label>
+            <select id="claimSelect">
+                <option value="">选择案件</option>
+                <option value="123e4567-e89b-12d3-a456-426614174000">POL001 - 车辆维修理赔</option>
+                <option value="123e4567-e89b-12d3-a456-426614174001">POL002 - 医疗费用理赔</option>
+                <option value="123e4567-e89b-12d3-a456-426614174002">POL003 - 财产损失理赔</option>
+            </select>
+        </div>
+        <div>
+            <label>支付金额:</label>
+            <input type="number" id="amount" value="1000" step="0.01">
+        </div>
+        <div>
+            <label>支付方式:</label>
+            <select id="method">
+                <option value="BANK_TRANSFER">银行转账</option>
+                <option value="ALIPAY">支付宝</option>
+                <option value="WECHAT_PAY">微信支付</option>
+            </select>
+        </div>
+        <button onclick="testValidPayment()">测试有效UUID支付</button>
+        <div id="validResult" class="result"></div>
+    </div>
+    
+    <div class="section">
+        <h2>❌ 测试无效的字符串支付（会失败）</h2>
+        <div>
+            <label>案件ID (无效格式):</label>
+            <input type="text" id="invalidClaimId" value="12313" placeholder="输入无效的案件ID">
+        </div>
+        <div>
+            <label>支付金额:</label>
+            <input type="number" id="invalidAmount" value="134" step="0.01">
+        </div>
+        <button onclick="testInvalidPayment()">测试无效字符串支付</button>
+        <div id="invalidResult" class="result"></div>
+    </div>
+    
+    <div class="section">
+        <h2>📊 查看支付统计</h2>
+        <button onclick="checkPaymentStats()">查看支付统计</button>
+        <div id="statsResult" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+        let authToken = localStorage.getItem('token');
+        
+        function updateResult(elementId, content, isError = false) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = content;
+            element.className = `result ${isError ? 'error' : 'success'}`;
+        }
+        
+        async function ensureAuth() {
+            if (!authToken) {
+                try {
+                    const response = await fetch(`${API_BASE}/api/auth/login`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            username: 'admin',
+                            password: 'admin123'
+                        })
+                    });
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        authToken = data.token;
+                        localStorage.setItem('token', authToken);
+                        console.log('Auto login successful');
+                    }
+                } catch (error) {
+                    console.error('Auto login failed:', error);
+                }
+            }
+        }
+        
+        async function testValidPayment() {
+            await ensureAuth();
+            
+            const claimId = document.getElementById('claimSelect').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const method = document.getElementById('method').value;
+            
+            if (!claimId) {
+                updateResult('validResult', '❌ 请选择案件', true);
+                return;
+            }
+            
+            try {
+                const paymentData = {
+                    claimId: claimId,
+                    amount: amount,
+                    method: method
+                };
+                
+                console.log('Sending valid payment:', paymentData);
+                
+                const response = await fetch(`${API_BASE}/api/payments`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(paymentData)
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('validResult', 
+                        `✅ 有效UUID支付成功！<br/>
+                        支付ID: ${data.paymentId}<br/>
+                        案件ID: ${data.claimId}<br/>
+                        状态: ${data.status}<br/>
+                        金额: ${data.amount}<br/>
+                        <small>这个支付应该能在统计中查到</small>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('validResult', `❌ 支付失败 (${response.status}): ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('validResult', `❌ 请求错误: ${error.message}`, true);
+            }
+        }
+        
+        async function testInvalidPayment() {
+            await ensureAuth();
+            
+            const claimId = document.getElementById('invalidClaimId').value;
+            const amount = parseFloat(document.getElementById('invalidAmount').value);
+            
+            try {
+                const paymentData = {
+                    claimId: claimId,  // 这是无效的UUID格式
+                    amount: amount,
+                    method: 'ALIPAY'
+                };
+                
+                console.log('Sending invalid payment:', paymentData);
+                
+                const response = await fetch(`${API_BASE}/api/payments`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(paymentData)
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('invalidResult', 
+                        `⚠️ 支付请求成功，但可能保存失败<br/>
+                        支付ID: ${data.paymentId}<br/>
+                        案件ID: ${data.claimId}<br/>
+                        状态: ${data.status}<br/>
+                        <small>检查后端日志是否有UUID转换错误</small>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('invalidResult', `❌ 支付失败 (${response.status}): ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('invalidResult', `❌ 请求错误: ${error.message}`, true);
+            }
+        }
+        
+        async function checkPaymentStats() {
+            await ensureAuth();
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/payments/statistics`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateResult('statsResult', 
+                        `📊 支付统计：<br/>
+                        总金额: ¥${data.totalAmount || 0}<br/>
+                        总笔数: ${data.totalPayments || 0}<br/>
+                        成功支付: ${data.successPayments || 0}<br/>
+                        待处理: ${data.pendingPayments || 0}<br/>
+                        <details><summary>详细数据</summary><pre>${JSON.stringify(data, null, 2)}</pre></details>`
+                    );
+                } else {
+                    const error = await response.text();
+                    updateResult('statsResult', `❌ 获取统计失败: ${error}`, true);
+                }
+            } catch (error) {
+                updateResult('statsResult', `❌ 请求错误: ${error.message}`, true);
+            }
+        }
+        
+        // 页面加载时自动登录
+        window.onload = function() {
+            ensureAuth();
+        };
+    </script>
+</body>
+</html>

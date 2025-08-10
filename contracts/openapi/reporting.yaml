@@ -1,0 +1,50 @@
+openapi: 3.0.3
+info:
+  title: Reporting Service API
+  version: 1.0.0
+paths:
+  /dashboards/metrics:
+    get:
+      summary: Get operational metrics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metrics'
+  /reports/compliance:
+    get:
+      summary: Generate monthly compliance report
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: month
+          required: true
+          description: YYYY-MM
+          schema:
+            type: string
+      responses:
+        '200':
+          description: CSV content
+          content:
+            text/csv:
+              schema:
+                type: string
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+  schemas:
+    Metrics:
+      type: object
+      properties:
+        volume:
+          type: integer
+        passRate:
+          type: number
+        avgCycleDays:
+          type: number
